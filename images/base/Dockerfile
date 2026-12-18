@@ -21,7 +21,8 @@ RUN mkdir -p /var/spool/slurmctld /var/spool/slurmd /var/log/slurm /run/slurm /r
  && chown munge:munge /run/munge
 
 # Réseau interne du cluster : pas de question sur les clés d'hôte entre nos machines.
-COPY ssh_cluster.conf /etc/ssh/ssh_config.d/99-cluster.conf
+# ssh refuse un fichier de config modifiable par le groupe : forcer 644.
+COPY --chmod=0644 ssh_cluster.conf /etc/ssh/ssh_config.d/99-cluster.conf
 COPY entrypoint.sh /usr/local/sbin/entrypoint.sh
 RUN chmod 755 /usr/local/sbin/entrypoint.sh
 

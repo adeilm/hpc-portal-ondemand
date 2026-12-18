@@ -25,7 +25,7 @@
 | 9 | 3:10 | Dans JupyterLab : nouveau notebook, taper `import socket; socket.gethostname()` → affiche `c1` ou `c2` | « La preuve : le code tourne sur le nœud de calcul, pas sur le portail. » |
 | 10 | 3:30 | Menu **Surveillance** → Grafana « Cluster HPC - Groupe 8 » | « La supervision avec Prometheus et Grafana : travaux en cours, cœurs alloués, CPU et mémoire de chaque nœud. Même connexion, pas de deuxième mot de passe. » |
 | 11 | 3:55 | Clusters → Cluster HPC Accès Shell → `ls /home/bob` → *Permission denied* | « Isolation : alice ne peut pas lire les fichiers de bob. » |
-| 12 | 4:10 | Terminal : `./scripts/smoke-test.sh` → « 22 OK, 0 KO » (on peut accélérer ce passage) | « Un script vérifie tout automatiquement : Slurm, connexion, Jupyter, supervision et sécurité. » |
+| 12 | 4:10 | Terminal : `./scripts/smoke-test.sh` → « 23 OK, 0 KO » (on peut accélérer ce passage) | « Un script vérifie tout automatiquement : Slurm, connexion, Jupyter, supervision et sécurité. » |
 | 13 | 4:30 | Diapositive / tableau « Réalisé / Conçu » | « Les parties qui demandent du vrai matériel, GPU, BeeGFS et Apptainer, restent au stade de la conception. Le dépôt GitHub contient tout le code. » |
 
 ## Si quelque chose bloque pendant l'enregistrement

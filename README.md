@@ -63,7 +63,7 @@ git clone https://github.com/adeilm/hpc-portal-ondemand.git && cd hpc-portal-ond
 ./scripts/gen-env.sh        # crée .env avec des mots de passe aléatoires (une seule fois)
 docker compose build init   # image de base (Rocky Linux 9 + Slurm), à construire en premier
 docker compose build        # les autres images : 10 à 15 minutes la première fois
-docker compose up -d        # démarre les 12 services
+docker compose up -d        # démarre les services (11 restent en marche)
 ./scripts/smoke-test.sh     # environ 1 minute : doit finir par « 0 KO »
 ```
 
@@ -113,7 +113,7 @@ docker compose down -v                    # tout effacer, données comprises
 
 | Dossier | Contenu |
 |---|---|
-| `docker-compose.yml` | les 12 services et les 3 zones réseau |
+| `docker-compose.yml` | les 13 services (dont 2 d'initialisation) et les 3 zones réseau |
 | `images/` | images Rocky Linux 9 : base Slurm, nœud de calcul (+ JupyterLab), portail OnDemand |
 | `slurm/` | configuration Slurm (cluster `hpc`, partition `cpu`, nœuds c1 et c2) |
 | `ondemand/` | configuration du portail, cluster, menus, application Jupyter |

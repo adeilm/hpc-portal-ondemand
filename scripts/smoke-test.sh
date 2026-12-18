@@ -15,6 +15,7 @@ check "les 2 nœuds sont prêts (idle)"        bash -c "dc(){ docker compose exe
 check "alice soumet un travail depuis le portail" dc -u alice ondemand bash -lc 'cd ~ && sbatch --wrap="hostname; sleep 5" -o smoke-%j.out'
 sleep 12
 check "le travail a écrit son résultat"       dc -u alice ondemand bash -lc 'grep -qE "^c[12]$" ~/smoke-*.out'
+dc -u alice ondemand bash -lc 'rm -f ~/smoke-*.out'   # ne pas encombrer le dossier d'alice
 check "l'historique est dans MariaDB (sacct)" dc -u alice ondemand bash -lc 'sacct -n -X -o JobID | grep -q .'
 
 echo "== Portail"
@@ -40,6 +41,7 @@ check "Prometheus lit Slurm, c1 et c2"        bash -c "docker compose exec -T pr
 check "Grafana n'est pas exposé directement"  bash -c '! curl -s -m 3 -o /dev/null http://localhost:3000/'
 
 echo "== Isolation"
+check "terminal web : alice se connecte en SSH"  docker compose exec -T -u alice ondemand ssh -o BatchMode=yes -o ConnectTimeout=5 ondemand true
 check "bob ne peut pas lire /home/alice"      bash -c "! docker compose exec -T -u bob ondemand ls /home/alice"
 check "le cluster n'est pas joignable de l'extérieur" bash -c '! curl -s -m 3 -o /dev/null http://localhost:6817/'
 
