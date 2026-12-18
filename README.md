@@ -59,6 +59,7 @@ flowchart LR
 **Prérequis :** Linux avec Docker 24+ et Docker Compose v2, environ 8 Go de RAM libres, port 443 libre.
 
 ```bash
+git clone https://github.com/adeilm/hpc-portal-ondemand.git && cd hpc-portal-ondemand
 ./scripts/gen-env.sh        # crée .env avec des mots de passe aléatoires (une seule fois)
 docker compose build init   # image de base (Rocky Linux 9 + Slurm), à construire en premier
 docker compose build        # les autres images : 10 à 15 minutes la première fois
