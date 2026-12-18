@@ -1,0 +1,57 @@
+---
+# Configuration du portail Open OnDemand (lue par update_ood_portal au démarrage).
+# __OIDC_CLIENT_SECRET__ et __OIDC_CRYPTO_PASSPHRASE__ sont remplacés au démarrage par la valeur du fichier .env.
+servername: localhost
+port: 443
+
+# HTTPS uniquement
+ssl:
+  - 'SSLCertificateFile "/etc/pki/tls/certs/ood.crt"'
+  - 'SSLCertificateKeyFile "/etc/pki/tls/private/ood.key"'
+
+# Connexion : Keycloak (OpenID Connect). Le portail ne voit jamais le mot de passe.
+auth:
+  - 'AuthType openid-connect'
+  - 'Require valid-user'
+oidc_uri: '/oidc'
+oidc_provider_metadata_url: 'https://localhost/auth/realms/hpc/.well-known/openid-configuration'
+oidc_client_id: 'ondemand'
+oidc_client_secret: '__OIDC_CLIENT_SECRET__'
+oidc_crypto_passphrase: '__OIDC_CRYPTO_PASSPHRASE__'   # chiffre les sessions
+oidc_remote_user_claim: 'preferred_username'
+oidc_scope: 'openid profile email'
+oidc_session_inactivity_timeout: 28800
+oidc_session_max_duration: 28800
+oidc_state_max_number_of_cookies: '10 true'
+oidc_settings:
+  OIDCPassIDTokenAs: 'serialized'
+  OIDCPassRefreshToken: 'On'
+  OIDCPassClaimsAs: 'environment'
+  OIDCStripCookies: 'mod_auth_openidc_session mod_auth_openidc_session_chunks mod_auth_openidc_session_0 mod_auth_openidc_session_1'
+  OIDCResponseType: 'code'
+  OIDCSSLValidateServer: 'Off'   # certificat auto-signé de la démo uniquement
+logout_redirect: '/oidc?logout=https%3A%2F%2Flocalhost%2F'
+
+# Keycloak passe par la même porte (port 443, chemin /auth) : un seul port ouvert.
+custom_vhost_directives:
+  - 'ProxyPreserveHost On'
+  - 'RequestHeader set X-Forwarded-Proto "https"'
+  - 'RequestHeader set X-Forwarded-Port "443"'
+  - 'ProxyPass /auth http://keycloak:8080/auth'
+  - 'ProxyPassReverse /auth http://keycloak:8080/auth'
+  # Grafana (/grafana) : même connexion Keycloak, le portail transmet le nom d'utilisateur
+  - '<Location "/grafana">'
+  - '  AuthType openid-connect'
+  - '  Require valid-user'
+  - '  RequestHeader unset X-WEBAUTH-USER'
+  - '  RequestHeader set X-WEBAUTH-USER "expr=%{REMOTE_USER}"'
+  - '</Location>'
+  - 'ProxyPass /grafana/api/live/ws ws://grafana:3000/grafana/api/live/ws'
+  - 'ProxyPass /grafana http://grafana:3000/grafana'
+  - 'ProxyPassReverse /grafana http://grafana:3000/grafana'
+
+# Applications interactives (Jupyter) : le portail ne peut joindre
+# que les nœuds de calcul de cette liste (c1, c2, ...).
+host_regex: 'c[0-9]+'
+node_uri: '/node'
+rnode_uri: '/rnode'

@@ -1,0 +1,23 @@
+# Exécuté sur le nœud de calcul avant Jupyter :
+# choisit un port libre et un mot de passe à usage unique pour cette session.
+port=$(find_port ${host})
+SALT="$(create_passwd 16)"
+password="$(create_passwd 16)"
+PASSWORD_SHA1="$(echo -n "${password}${SALT}" | openssl dgst -sha1 | awk '{print $NF}')"
+
+export CONFIG_FILE="${PWD}/config.py"
+(
+umask 077
+cat > "${CONFIG_FILE}" << EOL
+c.ServerApp.ip = '0.0.0.0'
+c.ServerApp.port = ${port}
+c.ServerApp.port_retries = 0
+c.ServerApp.base_url = '/node/${host}/${port}/'
+c.ServerApp.open_browser = False
+c.ServerApp.allow_origin = '*'
+c.ServerApp.allow_remote_access = True
+c.ServerApp.disable_check_xsrf = True
+c.ServerApp.root_dir = '${HOME}'
+c.PasswordIdentityProvider.hashed_password = 'sha1:${SALT}:${PASSWORD_SHA1}'
+EOL
+)

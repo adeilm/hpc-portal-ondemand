@@ -1,0 +1,21 @@
+---
+# Formulaire affiché dans le portail : durée et nombre de cœurs.
+cluster: "hpc"
+form:
+  - bc_num_hours
+  - num_cores
+attributes:
+  bc_num_hours:
+    label: "Durée (heures)"
+    value: 1
+    min: 1
+    max: 4
+    step: 1
+  num_cores:
+    widget: number_field
+    label: "Nombre de cœurs"
+    help: "Chaque nœud de la démo a 2 cœurs. (Pas de GPU dans la démo.)"
+    value: 1
+    min: 1
+    max: 2
+    step: 1

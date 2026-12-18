@@ -1,0 +1,8 @@
+---
+# Comment le portail demande les ressources à Slurm.
+batch_connect:
+  template: "basic"
+script:
+  native:
+    - "--ntasks=1"
+    - "--cpus-per-task=<%= num_cores.blank? ? 1 : num_cores.to_i %>"

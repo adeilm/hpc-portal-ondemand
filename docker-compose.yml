@@ -1,0 +1,263 @@
+# Portail HPC avec Open OnDemand : version de démonstration de l'architecture du rapport.
+# Chaque réseau Docker joue le rôle d'une zone. Seul le portail est exposé (port 443).
+name: hpc-portal
+
+x-slurm: &slurm
+  image: hpc-portal/base
+  build: ./images/base
+  restart: unless-stopped
+  volumes:
+    - shared:/shared:ro
+    - ./slurm/slurm.conf:/etc/slurm/slurm.conf:ro
+
+services:
+
+  # Prépare une fois : clé Munge commune, dossiers /home de alice et bob
+  init:
+    image: hpc-portal/base
+    build: ./images/base
+    command: init
+    volumes:
+      - shared:/shared
+      - home:/home
+    network_mode: none
+
+  # ---------- Zone GESTION ----------
+  mariadb:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: slurm_acct_db
+      MARIADB_USER: slurm
+      MARIADB_PASSWORD: ${SLURM_DB_PASSWORD:?mettre SLURM_DB_PASSWORD dans .env}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - mariadb:/var/lib/mysql
+    networks: [gestion]
+
+  slurmdbd:
+    <<: *slurm
+    hostname: slurmdbd
+    command: slurmdbd
+    environment:
+      SLURM_DB_PASSWORD: ${SLURM_DB_PASSWORD}
+    volumes:
+      - shared:/shared:ro
+      - ./slurm/slurm.conf:/etc/slurm/slurm.conf:ro
+      - ./slurm/slurmdbd.conf:/config/slurmdbd.conf:ro
+    depends_on:
+      init: {condition: service_completed_successfully}
+      mariadb: {condition: service_started}
+    networks: [gestion]
+
+  slurmctld:
+    <<: *slurm
+    hostname: slurmctld
+    command: slurmctld
+    volumes:
+      - shared:/shared:ro
+      - ./slurm/slurm.conf:/etc/slurm/slurm.conf:ro
+      - slurmctld-state:/var/spool/slurmctld
+    depends_on:
+      slurmdbd: {condition: service_started}
+    networks: [gestion, calcul]
+
+  # ---------- Zone CALCUL ----------
+  c1:
+    <<: *slurm
+    image: hpc-portal/node          # + JupyterLab
+    build: ./images/node
+    hostname: c1
+    entrypoint: ["/opt/node-start.sh"]
+    privileged: true     # Slurm gère les cgroups des travaux (limites CPU/mémoire)
+    cgroup: private
+    volumes:
+      - shared:/shared:ro
+      - home:/home
+      - ./slurm/slurm.conf:/etc/slurm/slurm.conf:ro
+      - ./slurm/cgroup.conf:/etc/slurm/cgroup.conf:ro
+      - ./slurm/node-start.sh:/opt/node-start.sh:ro
+      - ./monitoring/node-metrics.py:/opt/node-metrics.py:ro
+    depends_on:
+      slurmctld: {condition: service_started}
+    networks: [calcul]
+
+  c2:
+    <<: *slurm
+    image: hpc-portal/node          # + JupyterLab
+    build: ./images/node
+    hostname: c2
+    entrypoint: ["/opt/node-start.sh"]
+    privileged: true     # Slurm gère les cgroups des travaux (limites CPU/mémoire)
+    cgroup: private
+    volumes:
+      - shared:/shared:ro
+      - home:/home
+      - ./slurm/slurm.conf:/etc/slurm/slurm.conf:ro
+      - ./slurm/cgroup.conf:/etc/slurm/cgroup.conf:ro
+      - ./slurm/node-start.sh:/opt/node-start.sh:ro
+      - ./monitoring/node-metrics.py:/opt/node-metrics.py:ro
+    depends_on:
+      slurmctld: {condition: service_started}
+    networks: [calcul]
+
+  # ---------- Comptes et connexion ----------
+  # Annuaire LDAP (rôle de FreeIPA) : zone de gestion
+  openldap:
+    image: osixia/openldap:1.5.0
+    hostname: openldap
+    command: --copy-service
+    restart: unless-stopped
+    environment:
+      LDAP_ORGANISATION: "Portail HPC"
+      LDAP_DOMAIN: hpc.local
+      LDAP_ADMIN_PASSWORD: ${LDAP_ADMIN_PASSWORD:?mettre LDAP_ADMIN_PASSWORD dans .env}
+      LDAP_TLS: "false"
+    ulimits:
+      nofile: {soft: 1024, hard: 1024}
+    volumes:
+      - ./ldap/50-users.ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom/50-users.ldif:ro
+      - ldap-data:/var/lib/ldap
+      - ldap-config:/etc/ldap/slapd.d
+    networks: [gestion]
+
+  # Pose les mots de passe de alice et bob (depuis .env), puis s'arrête
+  ldap-init:
+    image: osixia/openldap:1.5.0
+    entrypoint: ["/bin/bash", "/ldap/set-passwords.sh"]
+    environment:
+      LDAP_ADMIN_PASSWORD: ${LDAP_ADMIN_PASSWORD}
+      ALICE_PASSWORD: ${ALICE_PASSWORD:?mettre ALICE_PASSWORD dans .env}
+      BOB_PASSWORD: ${BOB_PASSWORD:?mettre BOB_PASSWORD dans .env}
+    volumes:
+      - ./ldap:/ldap:ro
+    depends_on:
+      openldap: {condition: service_started}
+    networks: [gestion]
+
+  # Keycloak : page de connexion, mot de passe + code du téléphone
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    hostname: keycloak
+    command: ["start-dev", "--import-realm"]
+    restart: unless-stopped
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?mettre KEYCLOAK_ADMIN_PASSWORD dans .env}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HOSTNAME: https://localhost/auth
+      KC_PROXY_HEADERS: xforwarded
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?mettre OIDC_CLIENT_SECRET dans .env}
+      LDAP_ADMIN_PASSWORD: ${LDAP_ADMIN_PASSWORD}
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/hpc-realm.json:/opt/keycloak/data/import/hpc-realm.json:ro
+    depends_on:
+      openldap: {condition: service_started}
+    networks: [acces, gestion]
+
+  # ---------- Surveillance (zone de gestion) ----------
+  # Notre exportateur : lit sinfo/squeue et publie les mesures pour Prometheus
+  slurm-exporter:
+    image: hpc-portal/base
+    hostname: slurm-exporter
+    entrypoint: ["/bin/bash", "/opt/slurm-exporter-start.sh"]
+    restart: unless-stopped
+    volumes:
+      - shared:/shared:ro
+      - ./slurm/slurm.conf:/etc/slurm/slurm.conf:ro
+      - ./monitoring/slurm_exporter.py:/opt/slurm_exporter.py:ro
+      - ./monitoring/slurm-exporter-start.sh:/opt/slurm-exporter-start.sh:ro
+    depends_on:
+      slurmctld: {condition: service_started}
+    networks: [gestion]
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on: [slurm-exporter]
+    networks: [gestion, calcul]   # lit aussi les mesures des nœuds c1, c2
+
+  # Tableaux de bord. Pas de mot de passe propre : il fait confiance au portail
+  # (déjà connecté par Keycloak) qui lui transmet le nom de l'utilisateur.
+  grafana:
+    image: grafana/grafana:12.1.1
+    restart: unless-stopped
+    environment:
+      GF_SERVER_ROOT_URL: https://localhost/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_AUTH_PROXY_ENABLED: "true"
+      GF_AUTH_PROXY_HEADER_NAME: X-WEBAUTH-USER
+      GF_AUTH_PROXY_HEADER_PROPERTY: username
+      GF_AUTH_PROXY_AUTO_SIGN_UP: "true"
+      GF_AUTH_PROXY_WHITELIST: 172.30.20.10
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_DISABLE_SIGNOUT_MENU: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_AUTO_ASSIGN_ORG_ROLE: Viewer
+      GF_USERS_DEFAULT_LANGUAGE: fr-FR
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?mettre GRAFANA_ADMIN_PASSWORD dans .env}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/cluster.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on: [prometheus]
+    networks: [gestion]
+
+  # ---------- Zone ACCÈS ----------
+  ondemand:
+    image: hpc-portal/ondemand
+    build: ./images/ondemand
+    hostname: ondemand
+    restart: unless-stopped
+    environment:
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      OIDC_CRYPTO_PASSPHRASE: ${OIDC_CRYPTO_PASSPHRASE:?mettre OIDC_CRYPTO_PASSPHRASE dans .env}
+    ports:
+      - "443:443"          # la seule porte ouverte vers l'extérieur
+    volumes:
+      - shared:/shared:ro
+      - home:/home
+      - ./slurm/slurm.conf:/etc/slurm/slurm.conf:ro
+      - ./ondemand/ood_portal.yml:/config/ood_portal.yml:ro
+      - ./ondemand/clusters.d:/etc/ood/config/clusters.d:ro
+      - ./ondemand/ondemand.d:/config/ondemand.d:ro
+      - ./ondemand/apps/bc_jupyter:/var/www/ood/apps/sys/bc_jupyter:ro
+    depends_on:
+      slurmctld: {condition: service_started}
+      keycloak: {condition: service_started}
+      grafana: {condition: service_started}
+    networks:
+      acces: {}
+      gestion: {ipv4_address: 172.30.20.10}   # adresse fixe : Grafana n'accepte que celle-ci
+      calcul: {}
+
+networks:
+  acces: {}                    # zone d'accès (DMZ) : reçoit le navigateur
+  gestion:                     # zone de gestion : jamais joignable depuis l'extérieur
+    internal: true
+    ipam: {config: [{subnet: 172.30.20.0/24, ip_range: 172.30.20.128/25}]}   # .10 réservée au portail
+  calcul: {internal: true}     # zone de calcul : jamais joignable depuis l'extérieur
+
+volumes:
+  shared: {}        # clé Munge commune
+  home: {}          # /home partagé (rôle de NFS dans la démo)
+  mariadb: {}       # historique des travaux
+  slurmctld-state: {}
+  ldap-data: {}       # annuaire
+  ldap-config: {}
+  keycloak-data: {}   # Keycloak (comptes importés, codes TOTP enregistrés)
+  prometheus-data: {} # mesures (7 jours)
+  grafana-data: {}

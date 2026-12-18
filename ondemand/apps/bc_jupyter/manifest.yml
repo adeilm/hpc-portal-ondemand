@@ -1,0 +1,8 @@
+---
+name: Jupyter
+category: Interactive Apps
+subcategory: Serveurs
+role: batch_connect
+description: |
+  Lance JupyterLab sur un **nœud de calcul** du cluster (via Slurm).
+  Le notebook tourne sur le cluster et s'affiche dans le navigateur.

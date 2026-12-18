@@ -1,0 +1,12 @@
+---
+# Le cluster vu par Open OnDemand : Slurm, et un nœud de connexion pour le terminal web.
+v2:
+  metadata:
+    title: "Cluster HPC"
+  login:
+    host: "ondemand"
+  job:
+    adapter: "slurm"
+    cluster: "hpc"
+    bin: "/usr/bin"
+    conf: "/etc/slurm/slurm.conf"

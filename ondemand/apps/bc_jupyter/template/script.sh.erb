@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Exécuté par Slurm sur le nœud de calcul.
+cd "${HOME}"
+echo "Jupyter démarre sur le nœud $(hostname) à $(date)"
+exec /usr/local/bin/jupyter lab --config="${CONFIG_FILE}"

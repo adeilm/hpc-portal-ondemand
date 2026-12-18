@@ -1,0 +1,23 @@
+# Apparence et menus du portail.
+dashboard_title: "Portail HPC - Groupe 8"
+# (la langue française est réglée dans l'image : OOD_LOCALE=fr-CA)
+
+# Applications mises en avant sur la page d'accueil
+pinned_apps:
+  - sys/bc_jupyter
+  - sys/myjobs
+  - sys/activejobs
+  - sys/files
+  - sys/shell
+
+# Barre de menus : menus habituels + lien vers la surveillance (Grafana)
+nav_bar:
+  - files
+  - jobs
+  - clusters
+  - interactive apps
+  - my interactive sessions
+  - title: "Surveillance"
+    url: "/grafana/"
+    icon: "fas://chart-line"
+    new_tab: true

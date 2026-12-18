@@ -1,0 +1,23 @@
+# Prometheus collecte les mesures toutes les 10 secondes.
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  # État de Slurm : nœuds, cœurs alloués, travaux (notre exportateur)
+  - job_name: slurm
+    static_configs:
+      - targets: ["slurm-exporter:9341"]
+
+  # CPU et mémoire de chaque nœud de calcul (notre script sur c1 et c2)
+  - job_name: noeuds
+    static_configs:
+      - targets: ["c1:9101", "c2:9101"]
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: "([^:]+):.*"
+        target_label: node
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

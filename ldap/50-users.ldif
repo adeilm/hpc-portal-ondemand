@@ -1,0 +1,43 @@
+# Annuaire des comptes (rôle de FreeIPA dans la démo).
+# Les mots de passe ne sont pas ici : ldap/set-passwords.sh les pose depuis .env.
+
+dn: ou=people,dc=hpc,dc=local
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=hpc,dc=local
+objectClass: organizationalUnit
+ou: groups
+
+dn: cn=research,ou=groups,dc=hpc,dc=local
+objectClass: posixGroup
+cn: research
+gidNumber: 3000
+memberUid: alice
+memberUid: bob
+
+dn: uid=alice,ou=people,dc=hpc,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: alice
+cn: Alice Martin
+givenName: Alice
+sn: Martin
+mail: alice@hpc.local
+uidNumber: 2001
+gidNumber: 3000
+homeDirectory: /home/alice
+loginShell: /bin/bash
+
+dn: uid=bob,ou=people,dc=hpc,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: bob
+cn: Bob Durand
+givenName: Bob
+sn: Durand
+mail: bob@hpc.local
+uidNumber: 2002
+gidNumber: 3000
+homeDirectory: /home/bob
+loginShell: /bin/bash
